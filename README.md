@@ -53,8 +53,8 @@ The Google Docs extension is the main way to use TypeFlow with Google Docs. It a
 5. Click the position in the document where you want the text inserted.
 6. Choose your insertion speed and pacing settings.
 7. Click Begin to type the recognized text using your normal TypeFlow settings.
-9. Use Pause and Resume to control the insertion.
-10. Use Reset to end the run and return to the beginning.
+8. Use Pause and Resume to control the insertion.
+9. Use Reset to end the run and return to the beginning.
 
 The extension uses Chrome's debugger permission to send text input to the focused Google Docs document. Chrome may display a debugging notification while the extension is active. Keep the Google Docs tab open during insertion.
 
