@@ -1,5 +1,5 @@
 # TypeFlow
-> Version history 1.35
+> Version history 1.36
 
 ## Important
 
@@ -48,8 +48,8 @@ The Google Docs extension is the main way to use TypeFlow with Google Docs. It a
 
 1. Open or reload a Google Docs document.
 2. Look for the TypeFlow toolbar near the top-right of the document.
-3. Enter or paste your text into the toolbar, or click Mic and dictate your text.
-4. Press Stop mic when you finish speaking.
+3. Enter or paste your text into the toolbar, or click the microphone button and dictate your text.
+4. Press the red microphone button with the X when you finish speaking.
 5. Click the position in the document where you want the text inserted.
 6. Choose your insertion speed and pacing settings.
 7. Click Begin to type the recognized text using your normal TypeFlow settings.
