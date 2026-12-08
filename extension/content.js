@@ -45,7 +45,6 @@
       label{font-size:12px;color:#5E716B}
       .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;padding-top:7px;flex:none}
       #state{flex:1;color:#71827C;font-size:10px;line-height:1.4;min-height:13px}
-      .version{flex:none;white-space:nowrap;text-align:right;font-size:9.5px;color:#9AA9A3}
       .checks{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin-top:7px}
       .checks label{display:flex;align-items:center;gap:4px;white-space:nowrap}
       .actions{display:flex;align-items:center;gap:5px;margin-top:8px}
@@ -68,15 +67,10 @@
       </div>
       <div class="foot">
         <div id="state" role="status">Click in the doc, then Begin</div>
-        <div class="version" id="version"></div>
       </div>
     </section>`;
 
-  // Bump on every update: 1.00 was the starting version, then +0.01 per update. Keep manifest.json in sync.
-  const VERSION = "1.38";
-
   const $ = id => shadow.getElementById(id);
-  $("version").textContent = "Version history " + VERSION;
   const state = value => { $("state").textContent = value; };
   let speechRecognition = null;
   let speechListening = false;
