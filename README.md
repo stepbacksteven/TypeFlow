@@ -1,5 +1,5 @@
 # TypeFlow
-> Version history 1.34
+> Version history 1.35
 
 ## Important
 
