@@ -60,7 +60,7 @@
       .actions{display:flex;align-items:center;gap:5px;margin-top:8px}
       .actions button{flex:1;margin:0;padding:8px 5px;white-space:nowrap}
       .actions button.primary{flex:1.1}
-      .speech-button{position:absolute;top:56px;right:22px;z-index:2;margin:0;padding:5px 8px;font-size:11px;border-radius:6px;background:#F1F7F3;color:#315E58;border-color:#D8E6DE}
+      .speech-button{position:absolute;top:50px;right:22px;z-index:2;margin:0;padding:5px 8px;font-size:11px;border-radius:6px;background:#F1F7F3;color:#315E58;border-color:#D8E6DE}
       .speech-button.listening{background:#FCEBE9;color:#A33D35;border-color:#E9C5C1}
       .speed-row{margin-top:5px}
       .profiles{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;max-width:100%;margin:4px auto 0;padding:9px 10px;background:linear-gradient(145deg,#F1F7F3,#EAF2ED);border:1px solid #D8E6DE;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);text-align:left}
@@ -123,7 +123,7 @@
     </section>`;
 
   // Bump on every update: 1.00 was the starting version, then +0.01 per update. Keep manifest.json in sync.
-  const VERSION = "1.36";
+  const VERSION = "1.37";
 
   /* variation-engine:start */
   // A fresh weighted random choice is made for every inserted character.
@@ -218,6 +218,8 @@
   let speechLastRenderedValue = "";
   let speechRestartTimer = null;
   let speechRetryDelay = 500;
+  let speechPauseTimer = null;
+  let speechLastFinalAt = 0;
   const speechButton = $("speechButton");
   const microphoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>';
   const stopMicrophoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8M4 4l16 16"/></svg>';
@@ -226,6 +228,22 @@
     speechButton.innerHTML = listening ? stopMicrophoneIcon : microphoneIcon;
     speechButton.setAttribute("aria-label", listening ? "Stop voice dictation" : "Start voice dictation");
     speechButton.title = listening ? "Stop voice dictation" : "Start voice dictation";
+  };
+  const cleanSpeechTranscript = transcript => transcript
+    .replace(/\b(?:um+|uh+|erm+|hmm+)\b[, ]*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const addSpeechPunctuation = punctuation => {
+    const trimmed = speechFinalText.trimEnd();
+    if (trimmed && !/[.!?…]$/.test(trimmed)) speechFinalText = trimmed + punctuation + " ";
+  };
+  const scheduleSpeechPunctuation = () => {
+    if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
+    speechPauseTimer = setTimeout(() => {
+      speechPauseTimer = null;
+      addSpeechPunctuation(".");
+      renderSpeechText();
+    }, 1250);
   };
   const renderSpeechText = () => {
     const recognizedText = speechFinalText + speechInterimText;
@@ -256,6 +274,18 @@
     speechListening = false;
     if (speechRestartTimer !== null) clearTimeout(speechRestartTimer);
     speechRestartTimer = null;
+    if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
+    speechPauseTimer = null;
+    if (speechInterimText.trim()) {
+      const interim = cleanSpeechTranscript(speechInterimText);
+      if (interim) {
+        if (speechFinalText && !/\s$/.test(speechFinalText) && !/^[,.;:!?]/.test(interim)) speechFinalText += " ";
+        speechFinalText += interim;
+      }
+      speechInterimText = "";
+    }
+    addSpeechPunctuation(".");
+    renderSpeechText();
     try { speechRecognition?.stop(); } catch {}
     setSpeechButton(false);
   };
@@ -280,6 +310,9 @@
       speechFinalText = "";
       speechInterimText = "";
       speechLastRenderedValue = speechBaseText;
+      speechLastFinalAt = 0;
+      if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
+      speechPauseTimer = null;
       speechRetryDelay = 500;
       speechListening = true;
       speechRecognition.onstart = () => {
@@ -292,10 +325,23 @@
           const result = event.results[i];
           const transcript = result[0]?.transcript || "";
           if (result.isFinal) {
-            speechFinalText += transcript;
+            const now = Date.now();
+            const pauseLength = speechLastFinalAt ? now - speechLastFinalAt : 0;
+            if (speechFinalText.trim() && pauseLength >= 650) {
+              addSpeechPunctuation(pauseLength >= 1250 ? "." : ",");
+            }
+            const cleanedTranscript = cleanSpeechTranscript(transcript);
+            if (cleanedTranscript) {
+              if (speechFinalText && !/\s$/.test(speechFinalText) && !/^[,.;:!?]/.test(cleanedTranscript)) speechFinalText += " ";
+              speechFinalText += cleanedTranscript;
+            }
             speechInterimText = "";
+            speechLastFinalAt = now;
+            scheduleSpeechPunctuation();
           } else {
-            speechInterimText = transcript;
+            if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
+            speechPauseTimer = null;
+            speechInterimText = cleanSpeechTranscript(transcript);
           }
         }
         renderSpeechText();
@@ -340,6 +386,9 @@
     speechBaseText = $("text").value;
     speechFinalText = "";
     speechInterimText = "";
+    speechLastFinalAt = 0;
+    if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
+    speechPauseTimer = null;
     speechLastRenderedValue = speechBaseText;
   });
   let sourceIndex = 0;
