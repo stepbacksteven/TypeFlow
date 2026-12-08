@@ -54,7 +54,9 @@
       .actions{display:flex;align-items:center;gap:5px;margin-top:8px}
       .actions button{flex:1;margin:0;padding:8px 5px;white-space:nowrap}
       .actions button.primary{flex:1.1}
-      .speech-button{position:absolute;top:56px;right:22px;z-index:2;margin:0;padding:5px 8px;font-size:11px;border-radius:6px;background:#F1F7F3;color:#315E58;border-color:#D8E6DE}\n      .speech-button.listening{background:#FCEBE9;color:#A33D35;border-color:#E9C5C1}\n      .speed-row{margin-top:5px}
+      .speech-button{position:absolute;top:56px;right:22px;z-index:2;margin:0;padding:5px 8px;font-size:11px;border-radius:6px;background:#F1F7F3;color:#315E58;border-color:#D8E6DE}
+      .speech-button.listening{background:#FCEBE9;color:#A33D35;border-color:#E9C5C1}
+      .speed-row{margin-top:5px}
       .profiles{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;max-width:100%;margin:4px auto 0;padding:9px 10px;background:linear-gradient(145deg,#F1F7F3,#EAF2ED);border:1px solid #D8E6DE;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);text-align:left}
       .profiles[hidden]{display:none}
       .profiles-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex:none;margin:0;color:#315E58}
@@ -72,7 +74,8 @@
     </style>
     <section id="panel">
       <header><span class="brand"><span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M15 18h34M32 18v31" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M32 36c0-8 6-14 14-14h4" fill="none" stroke="#A9D6C8" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="22" r="3.5" fill="#A9D6C8"/></svg></span><span>TypeFlow <span style="font-weight:400;color:#83938D">for Google Docs</span></span></span></header>
-      <textarea id="text" placeholder="Paste or type text here"></textarea>\n      <button id="speechButton" class="speech-button" type="button" aria-label="Start voice dictation" title="Dictate text with your microphone">Mic</button>
+      <textarea id="text" placeholder="Paste or type text here"></textarea>
+      <button id="speechButton" class="speech-button" type="button" aria-label="Start voice dictation" title="Dictate text with your microphone">Mic</button>
       <div class="row speed-row"><label>Speed <b id="speedval">50</b> WPM</label><input id="speed" type="range" min="5" max="120" step="0.01" value="50" aria-label="Target words per minute"></div>
       <div class="checks">
         <label title="Gradually shifts the active speed around your selected target."><input id="variable" type="checkbox"> Timing variation</label>
@@ -234,7 +237,7 @@
         for (let i = 0; i < event.results.length; i++) {
           recognizedText += event.results[i][0].transcript;
         }
-        const separator = speechBaseText && recognizedText && !/\\s$/.test(speechBaseText) ? " " : "";
+        const separator = speechBaseText && recognizedText && !/\s$/.test(speechBaseText) ? " " : "";
         $("text").value = speechBaseText + separator + recognizedText;
       };
       speechRecognition.onerror = event => {
@@ -519,7 +522,8 @@
   const syncControls = () => {
     const settingsLocked = running && !paused;
     // Keep the source text fixed for the entire run, but unlock every setting while paused.
-    $("text").disabled = running;\n    $("speechButton").disabled = running;
+    $("text").disabled = running;
+    $("speechButton").disabled = running;
     $("speed").disabled = settingsLocked;
     $("variable").disabled = settingsLocked;
     $("pauses").disabled = settingsLocked;
