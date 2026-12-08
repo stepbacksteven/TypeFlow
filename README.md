@@ -1,5 +1,5 @@
 # TypeFlow
-> Version history 1.37
+> Version history 1.38
 
 ## Important
 
@@ -51,10 +51,12 @@ The Google Docs extension is the main way to use TypeFlow with Google Docs. It a
 3. Enter or paste your text into the toolbar, or click the microphone button and dictate your text. Common filler sounds such as “um” and “uh” are filtered, and punctuation is added after natural pauses.
 4. Press the red microphone button with the X when you finish speaking.
 5. Click the position in the document where you want the text inserted.
-6. Choose your insertion speed and pacing settings.
+6. Choose your typing speed and optionally enable punctuation pauses.
 7. Click Begin to type the recognized text using your normal TypeFlow settings.
 8. Use Pause and Resume to control the insertion.
 9. Use Reset to end the run and return to the beginning.
+
+Typing speed stays constant throughout insertion. Punctuation pauses add brief waits after commas, semicolons, colons, and sentence-ending punctuation.
 
 The extension uses Chrome's debugger permission to send text input to the focused Google Docs document. Chrome may display a debugging notification while the extension is active. Keep the Google Docs tab open during insertion.
 
