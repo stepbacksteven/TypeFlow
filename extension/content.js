@@ -58,7 +58,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
         </button></header>
       <textarea id="text" placeholder="Paste or type text here"></textarea>
-      <div class="row speed-row"><label>Speed <b id="speedval">50</b> WPM</label><input id="speed" type="range" min="5" max="120" step="0.01" value="50" aria-label="Target words per minute"></div>
+      <div class="row speed-row"><label>Speed <b id="speedval">50</b> WPM</label><input id="speed" type="range" min="5" max="120" step="1" value="50" aria-label="Target words per minute"></div>
       <div class="checks"><label title="Adds short waits after commas, semicolons, colons, and sentence endings."><input id="pauses" type="checkbox"> Punctuation pauses</label></div>
       <div class="actions">
         <button class="primary" id="start"><svg class="play-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.4a.7.7 0 0 1 1.05-.6l7 4.5a.82.82 0 0 1 0 1.4l-7 4.5a.7.7 0 0 1-1.05-.6z"/></svg>Begin</button>
@@ -74,8 +74,6 @@
 
   // Bump on every update: 1.00 was the starting version, then +0.01 per update. Keep manifest.json in sync.
   const VERSION = "1.38";
-
-  /* variation-engine:end */
 
   const $ = id => shadow.getElementById(id);
   $("version").textContent = "Version history " + VERSION;
@@ -334,31 +332,11 @@
   };
   window.addEventListener("resize", fitPanelToContent);
 
-  let sliderAnimation = null;
-  const animateSliderTo = value => {
-    const slider = $("speed");
-    if (sliderAnimation !== null) cancelAnimationFrame(sliderAnimation);
-    const from = Number(slider.value) || value;
-    const to = Math.max(5, Math.min(120, value));
-    const started = performance.now();
-    const duration = 80;
-    const animate = now => {
-      const progress = Math.min(1, (now - started) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      slider.value = String(from + (to - from) * eased);
-      if (progress < 1) sliderAnimation = requestAnimationFrame(animate);
-      else {
-        slider.value = String(to);
-        sliderAnimation = null;
-      }
-    };
-    sliderAnimation = requestAnimationFrame(animate);
-  };
-
   const renderSpeed = () => {
-    animateSliderTo(targetWpm);
+    $("speed").value = String(targetWpm);
     $("speedval").textContent = String(targetWpm);
   };
+
   const findEditor = () => {
     const frame = document.querySelector("iframe.docs-texteventtarget-iframe");
     try {
@@ -411,7 +389,7 @@
     paused = false;
     clearTimeout(timer);
     timer = null;
-    if (resetPosition) { sourceIndex = 0; renderSpeed(); }
+    if (resetPosition) sourceIndex = 0;
     state(message);
     syncControls();
     if (attached) {
