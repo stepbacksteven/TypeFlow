@@ -231,7 +231,8 @@
   };
   const cleanSpeechTranscript = transcript => transcript
     .replace(/\b(?:um+|uh+|erm+|hmm+)\b[, ]*/gi, " ")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .trim();
   const addSpeechPunctuation = punctuation => {
     const trimmed = speechFinalText.trimEnd();
     if (trimmed && !/[.!?…]$/.test(trimmed)) speechFinalText = trimmed + punctuation + " ";
@@ -275,6 +276,14 @@
     speechRestartTimer = null;
     if (speechPauseTimer !== null) clearTimeout(speechPauseTimer);
     speechPauseTimer = null;
+    if (speechInterimText.trim()) {
+      const interim = cleanSpeechTranscript(speechInterimText);
+      if (interim) {
+        if (speechFinalText && !/\s$/.test(speechFinalText) && !/^[,.;:!?]/.test(interim)) speechFinalText += " ";
+        speechFinalText += interim;
+      }
+      speechInterimText = "";
+    }
     addSpeechPunctuation(".");
     renderSpeechText();
     try { speechRecognition?.stop(); } catch {}
@@ -322,7 +331,10 @@
               addSpeechPunctuation(pauseLength >= 1250 ? "." : ",");
             }
             const cleanedTranscript = cleanSpeechTranscript(transcript);
-            if (cleanedTranscript.trim()) speechFinalText += cleanedTranscript;
+            if (cleanedTranscript) {
+              if (speechFinalText && !/\s$/.test(speechFinalText) && !/^[,.;:!?]/.test(cleanedTranscript)) speechFinalText += " ";
+              speechFinalText += cleanedTranscript;
+            }
             speechInterimText = "";
             speechLastFinalAt = now;
             scheduleSpeechPunctuation();
