@@ -14,7 +14,13 @@
       .brand{display:flex;align-items:center;gap:9px}
       .brand-mark{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;overflow:hidden;background:#315E58;box-shadow:0 2px 5px rgba(49,94,88,.18)}
       .brand-mark svg{width:28px;height:28px;display:block}
-      textarea{display:block;flex:1 1 100px;padding-right:68px;width:100%;height:auto;min-width:0;min-height:100px;max-height:none;overflow:auto;resize:none;border:1px solid #DCE7E2;border-radius:8px;padding:10px;line-height:1.5;color:#293B40;background:#FCFDFC;outline:none}
+      textarea{display:block;flex:1 1 100px;padding-right:10px;width:100%;height:auto;min-width:0;min-height:100px;max-height:none;overflow:auto;resize:none;border:1px solid #DCE7E2;border-radius:8px;padding:10px;line-height:1.5;color:#293B40;background:#FCFDFC;outline:none}
+      .speech-controls{display:flex;align-items:center;justify-content:flex-start;flex:none;margin:0 0 6px}
+      .speech-button{display:grid;place-items:center;width:34px;height:34px;padding:6px;margin:0;border-radius:8px;background:#EAF3EE;color:#315E58;border-color:#D5E5DB}
+      .speech-button svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .speech-button.listening{background:#FCEBE9;color:#B42318;border-color:#E9BDB8}
+      .speech-button.listening:hover:not(:disabled){background:#F8DAD6;border-color:#DFA8A1}
+      .speech-button:focus-visible{outline:2px solid #78A69B;outline-offset:2px}
       textarea:focus,.num:focus{border-color:#78A69B;box-shadow:0 0 0 2px rgba(83,139,127,.12)}
       input[type=range]{-webkit-appearance:none;appearance:none;width:min(45%,220px);min-width:110px;flex:1;height:18px;background:transparent;cursor:pointer;touch-action:pan-y}
       input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,#315E58,#8AB8A9);border:1px solid #D2E2DA}
@@ -74,8 +80,12 @@
     </style>
     <section id="panel">
       <header><span class="brand"><span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M15 18h34M32 18v31" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M32 36c0-8 6-14 14-14h4" fill="none" stroke="#A9D6C8" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="22" r="3.5" fill="#A9D6C8"/></svg></span><span>TypeFlow <span style="font-weight:400;color:#83938D">for Google Docs</span></span></span></header>
+      <div class="speech-controls">
+        <button id="speechButton" class="speech-button" type="button" aria-label="Start voice dictation" title="Start voice dictation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        </button>
+      </div>
       <textarea id="text" placeholder="Paste or type text here"></textarea>
-      <button id="speechButton" class="speech-button" type="button" aria-label="Start voice dictation" title="Dictate text with your microphone">Mic</button>
       <div class="row speed-row"><label>Speed <b id="speedval">50</b> WPM</label><input id="speed" type="range" min="5" max="120" step="0.01" value="50" aria-label="Target words per minute"></div>
       <div class="checks">
         <label title="Gradually shifts the active speed around your selected target."><input id="variable" type="checkbox"> Timing variation</label>
@@ -113,7 +123,7 @@
     </section>`;
 
   // Bump on every update: 1.00 was the starting version, then +0.01 per update. Keep manifest.json in sync.
-  const VERSION = "1.35";
+  const VERSION = "1.36";
 
   /* variation-engine:start */
   // A fresh weighted random choice is made for every inserted character.
@@ -203,17 +213,55 @@
   let speechRecognition = null;
   let speechListening = false;
   let speechBaseText = "";
+  let speechFinalText = "";
+  let speechInterimText = "";
+  let speechLastRenderedValue = "";
+  let speechRestartTimer = null;
+  let speechRetryDelay = 500;
   const speechButton = $("speechButton");
+  const microphoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>';
+  const stopMicrophoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8M4 4l16 16"/></svg>';
   const setSpeechButton = listening => {
-    speechListening = listening;
-    speechButton.textContent = listening ? "Stop mic" : "Mic";
     speechButton.classList.toggle("listening", listening);
+    speechButton.innerHTML = listening ? stopMicrophoneIcon : microphoneIcon;
     speechButton.setAttribute("aria-label", listening ? "Stop voice dictation" : "Start voice dictation");
+    speechButton.title = listening ? "Stop voice dictation" : "Start voice dictation";
+  };
+  const renderSpeechText = () => {
+    const recognizedText = speechFinalText + speechInterimText;
+    const separator = speechBaseText && recognizedText && !/\s$/.test(speechBaseText) ? " " : "";
+    const value = speechBaseText + separator + recognizedText;
+    $("text").value = value;
+    speechLastRenderedValue = value;
+  };
+  const scheduleSpeechRestart = delay => {
+    if (!speechListening || speechRestartTimer !== null) return;
+    speechRestartTimer = setTimeout(() => {
+      speechRestartTimer = null;
+      if (!speechListening || !speechRecognition) return;
+      try {
+        speechRecognition.start();
+      } catch (error) {
+        if (error.name === "InvalidStateError") {
+          scheduleSpeechRestart(Math.min(2000, speechRetryDelay));
+          return;
+        }
+        state("Could not restart voice recognition: " + error.message);
+        scheduleSpeechRestart(Math.min(8000, speechRetryDelay));
+      }
+      speechRetryDelay = Math.min(8000, Math.round(speechRetryDelay * 1.7));
+    }, delay);
+  };
+  const stopSpeechRecognition = () => {
+    speechListening = false;
+    if (speechRestartTimer !== null) clearTimeout(speechRestartTimer);
+    speechRestartTimer = null;
+    try { speechRecognition?.stop(); } catch {}
+    setSpeechButton(false);
   };
   speechButton.addEventListener("click", () => {
     if (speechListening) {
-      speechRecognition?.stop();
-      setSpeechButton(false);
+      stopSpeechRecognition();
       state("Voice dictation stopped. Press Begin to type your text.");
       return;
     }
@@ -226,42 +274,73 @@
       speechRecognition = new SpeechRecognition();
       speechRecognition.continuous = true;
       speechRecognition.interimResults = true;
-      speechRecognition.lang = navigator.language || "en-US";
+      speechRecognition.maxAlternatives = 1;
+      speechRecognition.lang = navigator.language || "en-CA";
       speechBaseText = $("text").value;
+      speechFinalText = "";
+      speechInterimText = "";
+      speechLastRenderedValue = speechBaseText;
+      speechRetryDelay = 500;
+      speechListening = true;
       speechRecognition.onstart = () => {
+        speechRetryDelay = 500;
         setSpeechButton(true);
-        state("Listening. Speak clearly, then press Stop mic.");
+        state("Listening. Speak naturally. Press the red microphone button to stop.");
       };
       speechRecognition.onresult = event => {
-        let recognizedText = "";
-        for (let i = 0; i < event.results.length; i++) {
-          recognizedText += event.results[i][0].transcript;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          const transcript = result[0]?.transcript || "";
+          if (result.isFinal) {
+            speechFinalText += transcript;
+            speechInterimText = "";
+          } else {
+            speechInterimText = transcript;
+          }
         }
-        const separator = speechBaseText && recognizedText && !/\s$/.test(speechBaseText) ? " " : "";
-        $("text").value = speechBaseText + separator + recognizedText;
+        renderSpeechText();
       };
       speechRecognition.onerror = event => {
-        setSpeechButton(false);
-        const messages = {
-          "not-allowed": "Microphone access was blocked. Allow microphone access and try again.",
-          "service-not-allowed": "Speech recognition is unavailable for this browser.",
-          "audio-capture": "No microphone was found.",
-          "network": "Speech recognition needs a working network connection.",
-          "no-speech": "No speech was detected. Press Mic to try again."
-        };
-        state(messages[event.error] || "Voice dictation stopped: " + event.error);
+        const fatalErrors = ["not-allowed", "service-not-allowed", "audio-capture"];
+        if (fatalErrors.includes(event.error)) {
+          stopSpeechRecognition();
+          const messages = {
+            "not-allowed": "Microphone access was blocked. Allow microphone access and try again.",
+            "service-not-allowed": "Speech recognition is unavailable for this browser.",
+            "audio-capture": "No microphone was found. Check your microphone connection."
+          };
+          state(messages[event.error]);
+          return;
+        }
+        if (event.error === "network") {
+          state("Voice recognition connection interrupted. Reconnecting...");
+          speechRetryDelay = Math.max(1500, speechRetryDelay);
+        } else if (event.error === "no-speech") {
+          state("Still listening. Speak when ready.");
+        } else if (event.error !== "aborted") {
+          state("Voice recognition issue. Reconnecting...");
+        }
       };
       speechRecognition.onend = () => {
-        if (speechListening) {
-          setSpeechButton(false);
-          state("Voice dictation ended. Press Mic to continue or Begin to type.");
-        }
+        if (!speechListening) return;
+        setSpeechButton(true);
+        state("Reconnecting microphone...");
+        scheduleSpeechRestart(speechRetryDelay);
       };
       speechRecognition.start();
     } catch (error) {
-      setSpeechButton(false);
+      stopSpeechRecognition();
       state("Could not start voice dictation: " + error.message);
     }
+  });
+  // Editing the text box while dictation is active updates the insertion point.
+  // It does not stop recognition, and later speech continues after the edited text.
+  $("text").addEventListener("input", () => {
+    if (!speechListening || $("text").value === speechLastRenderedValue) return;
+    speechBaseText = $("text").value;
+    speechFinalText = "";
+    speechInterimText = "";
+    speechLastRenderedValue = speechBaseText;
   });
   let sourceIndex = 0;
   let running = false;
